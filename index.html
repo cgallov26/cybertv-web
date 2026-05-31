@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberTV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+  :root {
+    --bg: #080b12;
+    --bg2: #0d1117;
+    --bg3: #111820;
+    --panel: #0f1623;
+    --border: rgba(0,210,255,0.08);
+    --accent: #00d2ff;
+    --accent2: #7b2fff;
+    --text: #e8f0f8;
+    --text2: #7a8fa8;
+    --red: #ff3b5c;
+    --panel-w: 320px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 54px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  .logo {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo span { -webkit-text-fill-color: white; }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0 14px;
+    gap: 8px;
+    flex: 1;
+    max-width: 340px;
+    margin: 0 20px;
+  }
+
+  .search-box input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 14px;
+    width: 100%;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .search-box input::placeholder { color: var(--text2); }
+
+  .search-icon { color: var(--text2); font-size: 14px; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: var(--panel-w);
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .categories {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 12px 12px 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  .categories::-webkit-scrollbar { display: none; }
+
+  .cat-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .2s;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .cat-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cat-btn.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    color: white;
+  }
+
+  .channel-count {
+    padding: 8px 14px 6px;
+    font-size: 11px;
+    color: var(--text2);
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .channel-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .channel-list::-webkit-scrollbar { width: 4px; }
+  .channel-list::-webkit-scrollbar-track { background: transparent; }
+  .channel-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .channel-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .15s;
+    border: 1px solid transparent;
+  }
+
+  .channel-item:hover { background: var(--bg3); }
+
+  .channel-item.active {
+    background: rgba(0,210,255,0.08);
+    border-color: rgba(0,210,255,0.2);
+  }
+
+  .ch-num {
+    font-size: 11px;
+    color: var(--text2);
+    width: 22px;
+    text-align: center;
+    flex-shrink: 0;
+    font-family: 'Rajdhani', sans-serif;
+  }
+
+  .ch-logo {
+    width: 40px;
+    height: 28px;
+    object-fit: contain;
+    border-radius: 4px;
+    background: var(--bg3);
+    flex-shrink: 0;
+  }
+
+  .ch-logo-placeholder {
+    width: 40px;
+    height: 28px;
+    border-radius: 4px;
+    background: var(--bg3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--text2);
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+
+  .ch-info { flex: 1; min-width: 0; }
+
+  .ch-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ch-group {
+    font-size: 11px;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ch-playing {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: pulse 1.5s infinite;
+  }
+
+  /* ── PLAYER AREA ── */
+  .player-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .video-wrapper {
+    flex: 1;
+    position: relative;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* ── SPLASH / EMPTY STATE ── */
+  .splash {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: radial-gradient(ellipse at center, #0d1825 0%, #080b12 70%);
+  }
+
+  .splash-logo {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .splash-text {
+    font-size: 15px;
+    color: var(--text2);
+    letter-spacing: 1px;
+  }
+
+  .splash-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1px);
+    gap: 60px;
+    opacity: 0.04;
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(var(--accent) 1px, transparent 1px),
+                      linear-gradient(90deg, var(--accent) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* ── LOADING OVERLAY ── */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8,11,18,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    display: none;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid rgba(0,210,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-size: 13px;
+    color: var(--text2);
+    letter-spacing: 1px;
+  }
+
+  /* ── ERROR OVERLAY ── */
+  .error-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8,11,18,0.9);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .error-icon { font-size: 36px; }
+  .error-title { font-size: 18px; font-weight: 600; color: var(--red); }
+  .error-msg { font-size: 13px; color: var(--text2); }
+
+  .btn-retry {
+    margin-top: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    padding: 9px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    transition: all .2s;
+  }
+  .btn-retry:hover { background: rgba(0,210,255,0.1); border-color: var(--accent); }
+
+  /* ── NOW PLAYING BAR ── */
+  .now-playing {
+    height: 52px;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .np-logo {
+    width: 36px; height: 26px;
+    object-fit: contain;
+    border-radius: 3px;
+  }
+
+  .np-info { flex: 1; }
+  .np-name { font-size: 14px; font-weight: 600; font-family: 'Rajdhani', sans-serif; letter-spacing: 0.5px; }
+  .np-group { font-size: 11px; color: var(--text2); }
+
+  .np-controls { display: flex; align-items: center; gap: 12px; }
+
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 6px;
+    border-radius: 6px;
+    transition: color .2s;
+    display: flex;
+    align-items: center;
+  }
+
+  .ctrl-btn:hover { color: var(--accent); }
+  .ctrl-btn.active { color: var(--accent); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--text2);
+    font-size: 13px;
+  }
+
+  .empty-icon { font-size: 32px; opacity: 0.3; }
+
+  /* ── FULLSCREEN ── */
+  .video-wrapper:fullscreen video,
+  .video-wrapper:-webkit-full-screen video {
+    object-fit: contain;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 70px;
+    right: 20px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    z-index: 100;
+    transform: translateX(120%);
+    transition: transform .3s;
+  }
+
+  .toast.show { transform: translateX(0); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 700px) {
+    :root { --panel-w: 100%; }
+    .main { flex-direction: column-reverse; }
+    .sidebar { width: 100%; height: 220px; border-right: none; border-top: 1px solid var(--border); }
+    .player-area { flex: 1; min-height: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">CYBER<span>TV</span></div>
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Buscar canal..." autocomplete="off">
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>EN VIVO</div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="categories" id="categories"></div>
+    <div class="channel-count" id="channelCount">Cargando canales...</div>
+    <div class="channel-list" id="channelList">
+      <div class="empty-state">
+        <div class="empty-icon">📡</div>
+        <div>Cargando...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYER -->
+  <div class="player-area">
+    <div class="video-wrapper" id="videoWrapper">
+
+      <!-- SPLASH -->
+      <div class="splash" id="splash">
+        <div class="splash-grid"></div>
+        <div class="splash-logo">CYBER TV</div>
+        <div class="splash-text">Selecciona un canal para comenzar</div>
+      </div>
+
+      <!-- LOADING -->
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Conectando...</div>
+      </div>
+
+      <!-- ERROR -->
+      <div class="error-overlay" id="errorOverlay">
+        <div class="error-icon">⚠️</div>
+        <div class="error-title">Error de reproducción</div>
+        <div class="error-msg" id="errorMsg">No se pudo conectar al canal</div>
+        <button class="btn-retry" onclick="retryPlay()">Reintentar</button>
+      </div>
+
+      <video id="videoPlayer" controls playsinline></video>
+    </div>
+
+    <!-- NOW PLAYING BAR -->
+    <div class="now-playing" id="nowPlaying" style="display:none">
+      <img class="np-logo" id="npLogo" src="" alt="">
+      <div class="np-info">
+        <div class="np-name" id="npName">—</div>
+        <div class="np-group" id="npGroup">—</div>
+      </div>
+      <div class="np-controls">
+        <button class="ctrl-btn" id="muteBtn" onclick="toggleMute()" title="Silenciar">🔊</button>
+        <button class="ctrl-btn" onclick="toggleFullscreen()" title="Pantalla completa">⛶</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE + APP -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAeK5OzFsme6qYk-jQWU_mqI97mLRBtZ8o",
+  authDomain: "cybertv-f6130.firebaseapp.com",
+  projectId: "cybertv-f6130",
+  storageBucket: "cybertv-f6130.firebasestorage.app",
+  messagingSenderId: "1090149100347",
+  appId: "1:1090149100347:web:641249ee9511f52930651e"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let allChannels = [];
+let filtered = [];
+let currentChannel = null;
+let hls = null;
+let currentCategory = "Todos";
+let isMuted = false;
+let retryCount = 0;
+
+const video = document.getElementById('videoPlayer');
+const splash = document.getElementById('splash');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const errorOverlay = document.getElementById('errorOverlay');
+const nowPlaying = document.getElementById('nowPlaying');
+
+// Load channels from Firestore
+async function loadChannels() {
+  try {
+    const q = query(collection(db, "channels"), orderBy("order", "asc"));
+    const snap = await getDocs(q);
+    allChannels = snap.docs.map((d, i) => ({ id: d.id, index: i + 1, ...d.data() }));
+    buildCategories();
+    renderChannels(allChannels);
+  } catch (e) {
+    // Fallback: try without ordering
+    try {
+      const snap = await getDocs(collection(db, "channels"));
+      allChannels = snap.docs.map((d, i) => ({ id: d.id, index: i + 1, ...d.data() }));
+      buildCategories();
+      renderChannels(allChannels);
+    } catch (e2) {
+      document.getElementById('channelCount').textContent = 'Error al cargar canales';
+    }
+  }
+}
+
+function buildCategories() {
+  const groups = ["Todos", ...new Set(allChannels.map(c => c.group || "General").filter(Boolean))];
+  const container = document.getElementById('categories');
+  container.innerHTML = groups.map(g =>
+    `<button class="cat-btn ${g === 'Todos' ? 'active' : ''}" onclick="filterCategory('${g}')">${g}</button>`
+  ).join('');
+}
+
+window.filterCategory = function(cat) {
+  currentCategory = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.textContent === cat));
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  applyFilter(search, cat);
+};
+
+function applyFilter(search, cat) {
+  filtered = allChannels.filter(c => {
+    const matchCat = cat === 'Todos' || (c.group || 'General') === cat;
+    const matchSearch = !search || c.name?.toLowerCase().includes(search);
+    return matchCat && matchSearch;
+  });
+  renderChannels(filtered);
+}
+
+function renderChannels(list) {
+  const container = document.getElementById('channelList');
+  document.getElementById('channelCount').textContent = `${list.length} canales`;
+
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div>Sin resultados</div></div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(ch => {
+    const isActive = currentChannel?.id === ch.id;
+    const logo = ch.logo || ch.tvgLogo || ch.tvg_logo || '';
+    const logoEl = logo
+      ? `<img class="ch-logo" src="${logo}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+      + `<div class="ch-logo-placeholder" style="display:none">${(ch.name||'?').charAt(0)}</div>`
+      : `<div class="ch-logo-placeholder">${(ch.name||'?').charAt(0)}</div>`;
+
+    return `<div class="channel-item ${isActive ? 'active' : ''}" onclick="playChannel('${ch.id}')" data-id="${ch.id}">
+      <span class="ch-num">${ch.index}</span>
+      ${logoEl}
+      <div class="ch-info">
+        <div class="ch-name">${ch.name || 'Canal'}</div>
+        <div class="ch-group">${ch.group || ''}</div>
+      </div>
+      ${isActive ? '<div class="ch-playing"></div>' : ''}
+    </div>`;
+  }).join('');
+}
+
+window.playChannel = function(id) {
+  const ch = allChannels.find(c => c.id === id);
+  if (!ch) return;
+  currentChannel = ch;
+  retryCount = 0;
+  startPlay(ch);
+  renderChannels(filtered.length ? filtered : allChannels);
+};
+
+function startPlay(ch) {
+  const url = ch.url || ch.streamUrl || ch.stream_url || '';
+  if (!url) { showError('Sin URL de stream'); return; }
+
+  splash.style.display = 'none';
+  errorOverlay.style.display = 'none';
+  loadingOverlay.style.display = 'flex';
+  video.style.opacity = '0';
+
+  // Update now playing bar
+  const logo = ch.logo || ch.tvgLogo || ch.tvg_logo || '';
+  document.getElementById('npLogo').src = logo;
+  document.getElementById('npLogo').style.display = logo ? '' : 'none';
+  document.getElementById('npName').textContent = ch.name || 'Canal';
+  document.getElementById('npGroup').textContent = ch.group || '';
+  nowPlaying.style.display = 'flex';
+
+  // Destroy previous HLS
+  if (hls) { hls.destroy(); hls = null; }
+  video.pause();
+
+  if (Hls.isSupported()) {
+    hls = new Hls({
+      maxBufferLength: 30,
+      maxMaxBufferLength: 60,
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 6,
+      enableWorker: true,
+      lowLatencyMode: false,
+    });
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch(() => {});
+    });
+    hls.on(Hls.Events.ERROR, (_, data) => {
+      if (data.fatal) {
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && retryCount < 3) {
+          retryCount++;
+          setTimeout(() => hls.startLoad(), 2000);
+        } else {
+          showError('Error de red — verifica la fuente');
+        }
+      }
+    });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    // Safari native HLS
+    video.src = url;
+    video.play().catch(() => {});
+  } else {
+    showError('Tu navegador no soporta HLS');
+    return;
+  }
+
+  video.oncanplay = () => {
+    loadingOverlay.style.display = 'none';
+    video.style.opacity = '1';
+  };
+
+  video.onerror = () => showError('Error al reproducir el stream');
+}
+
+function showError(msg) {
+  loadingOverlay.style.display = 'none';
+  errorOverlay.style.display = 'flex';
+  document.getElementById('errorMsg').textContent = msg;
+}
+
+window.retryPlay = function() {
+  if (currentChannel) {
+    retryCount = 0;
+    startPlay(currentChannel);
+  }
+};
+
+window.toggleMute = function() {
+  isMuted = !isMuted;
+  video.muted = isMuted;
+  document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🔊';
+};
+
+window.toggleFullscreen = function() {
+  const wrapper = document.getElementById('videoWrapper');
+  if (!document.fullscreenElement) {
+    wrapper.requestFullscreen?.() || wrapper.webkitRequestFullscreen?.();
+  } else {
+    document.exitFullscreen?.() || document.webkitExitFullscreen?.();
+  }
+};
+
+// Search
+document.getElementById('searchInput').addEventListener('input', e => {
+  applyFilter(e.target.value.toLowerCase(), currentCategory);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const list = filtered.length ? filtered : allChannels;
+  const idx = list.findIndex(c => c.id === currentChannel?.id);
+  if (e.key === 'ArrowUp' && idx > 0) playChannel(list[idx - 1].id);
+  if (e.key === 'ArrowDown' && idx < list.length - 1) playChannel(list[idx + 1].id);
+  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  if (e.key === 'm' || e.key === 'M') toggleMute();
+});
+
+// Toast helper
+window.showToast = function(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+};
+
+loadChannels();
+</script>
+
+</body>
+</html>
